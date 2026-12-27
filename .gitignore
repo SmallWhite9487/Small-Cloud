@@ -225,3 +225,4 @@ whitelist.txt
 uploads
 __pycache__/
 *.exe
+.DS_Store
