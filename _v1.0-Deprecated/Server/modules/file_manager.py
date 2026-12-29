@@ -3,7 +3,7 @@ import hashlib
 import json
 
 
-class FileManager:
+class ServerFileManager:
     def __init__(self, mods_dir=None):
         base_dir = os.environ.get("SMALLCLOUD_BASE_DIR", os.getcwd())
         default_mods_dir = os.path.join(base_dir, "uploads")

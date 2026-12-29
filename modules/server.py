@@ -4,7 +4,7 @@ import os
 import secrets
 from dotenv import load_dotenv
 from .whitelist import WhitelistManager
-from .file_manager import FileManager
+from .file_manager import ServerFileManager
 
 modules_dir = os.path.dirname(os.path.abspath(__file__))
 server_dir = os.path.dirname(modules_dir)
@@ -29,7 +29,7 @@ if not SERVER_SECRET_TOKEN:
 app = Flask(__name__)
 
 whitelist_manager = WhitelistManager()
-file_manager = FileManager()
+file_manager = ServerFileManager()
 
 def is_request_authorized(req):
     ua = req.headers.get("User-Agent", "").lower()

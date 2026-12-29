@@ -226,3 +226,5 @@ uploads
 __pycache__/
 *.exe
 .DS_Store
+!/packing/
+!/packing/build.bat
