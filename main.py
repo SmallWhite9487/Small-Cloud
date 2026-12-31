@@ -2,7 +2,6 @@ import sys
 import os
 from modules.gui import SmallCloudGUI
 import tkinter as tk
-import threading
 
 def get_app_base_dir():
     if getattr(sys, "frozen", False):
@@ -11,16 +10,6 @@ def get_app_base_dir():
 
 def ensure_server_workspace(base_dir):
     os.makedirs(base_dir, exist_ok=True)
-
-    env_path = os.path.join(base_dir, ".env")
-    if not os.path.exists(env_path):
-        with open(env_path, "w", encoding="utf-8") as handle:
-            handle.write(
-                "# SmallCloud Server configuration\n"
-                "SERVER_SECRET_TOKEN=change_me_to_a_long_random_string\n"
-                "SERVER_THREADS=32\n"
-            )
-        print(f"[Server] Created preset .env at: {env_path}")
 
     whitelist_path = os.path.join(base_dir, "whitelist.txt")
     if not os.path.exists(whitelist_path):
@@ -32,7 +21,7 @@ def ensure_server_workspace(base_dir):
     os.makedirs(uploads_dir, exist_ok=True)
     print(f"[Server] Ensured uploads directory exists at: {uploads_dir}")
 
-    return base_dir, env_path, whitelist_path, uploads_dir
+    return base_dir, whitelist_path, uploads_dir
 
 from modules.server import ServerApp
 
@@ -52,10 +41,8 @@ def GUImain():
     if os.path.exists(icon_path):
         root.iconbitmap(icon_path)
         
-    print("[Server] Please edit .env and whitelist.txt before allowing clients to connect.")
     server = ServerApp()
     app = SmallCloudGUI(root, server)
-    threading.Thread(target=server.start, daemon=True).start()
     root.mainloop()
 
 if __name__ == "__main__":
