@@ -16,11 +16,11 @@ GAME_PRESETS = {
 }
 
 class SmallCloudGUI:
-    def __init__(self, root):
+    def __init__(self, root, server):
         self.root = root
+        self.server = server
         self.i18n = I18n()
-        self.root.title(self.i18n.t("app_title"))
-        self.root.geometry("830x430")
+        self.root.title("SmallCloud")
         self.root.resizable(False, False)
 
         self.server_url = tk.StringVar(value="")
@@ -29,7 +29,7 @@ class SmallCloudGUI:
         
         self.speed_var = tk.StringVar(value=self.i18n.t("speed_label_placeholder"))
         self.size_var = tk.StringVar(value=self.i18n.t("size_label_placeholder"))
-        self.language_button_text = tk.StringVar(value=self.i18n.get_language_name(self.i18n.get_next_language()))
+        self.language = tk.StringVar(value=self.i18n.current_language)
 
         self.total_download_bytes = 0
         self.downloaded_bytes_this_second = 0
@@ -51,19 +51,51 @@ class SmallCloudGUI:
         return self.i18n.t(key, **kwargs)
 
     def create_widgets(self):
-        self.root.columnconfigure(0, weight=3)
-        self.root.columnconfigure(1, weight=2)
-        self.root.rowconfigure(0, weight=1)
+        tab_bar = tk.Frame(self.root, padx=15, pady=0)
+        tab_bar.pack(fill="x")
+        style = ttk.Style(self.root)
+        style.layout("Tab.TRadiobutton", [("Radiobutton.label", {"sticky": "nswe"})])
+        style.configure("Tab.TRadiobutton", background=tab_bar.cget("background"),
+                        font=("Microsoft YaHei", 10, "bold"))
+        style.map("Tab.TRadiobutton", foreground=[("selected", "#0078d4"), ("active", "#0078d4")])
+        content = tk.Frame(self.root, width=830, height=430)
+        content.pack(fill="both", expand=True)
+        self.active_tab = tk.StringVar(value="client_tab")
+        self.tab_buttons = {}
+        self.tab_lines = {}
+        self.pages = {}
+        for key in ("client_tab", "server_tab", "options_tab"):
+            tab = tk.Frame(tab_bar)
+            tab.pack(side="left", padx=(0, 22))
+            button = ttk.Radiobutton(tab, text=self.tr(key), style="Tab.TRadiobutton",
+                                     variable=self.active_tab, value=key, command=self.show_tab,
+                                     cursor="hand2", takefocus=True)
+            button.pack(pady=(10, 5))
+            line = tk.Frame(tab, height=2)
+            line.pack(fill="x")
+            self.tab_lines[key] = line
+            self.tab_buttons[key] = button
+            self.pages[key] = tk.Frame(content)
+        self.root.bind("<Control-Tab>", self.toggle_tab)
+        self.root.bind("<Control-Shift-Tab>", lambda event: self.toggle_tab(event, -1))
+        self.show_tab()
+        client = self.pages["client_tab"]
+        server = self.pages["server_tab"]
+        self.create_server_widgets(server)
+        self.create_options_widgets(self.pages["options_tab"])
+        client.columnconfigure(0, weight=3)
+        client.columnconfigure(1, weight=2)
+        client.rowconfigure(0, weight=1)
 
         total_width = 830
         left_width = int(total_width * 3 / 5)
         right_width = int(total_width * 2 / 5)
         
-        left_container = tk.Frame(self.root, width=left_width, height=430)
+        left_container = tk.Frame(client, width=left_width, height=430)
         left_container.grid(row=0, column=0, sticky="nsew")
         left_container.grid_propagate(False)
 
-        right_container = tk.Frame(self.root, width=right_width, height=430)
+        right_container = tk.Frame(client, width=right_width, height=430)
         right_container.grid(row=0, column=1, sticky="nsew")
         right_container.grid_propagate(False)
 
@@ -100,13 +132,7 @@ class SmallCloudGUI:
             bottom_btn_frame, text=self.tr("start_sync"), font=("Microsoft YaHei", 10, "bold"), 
             bg="#0078d4", fg="white", relief="flat", command=self.confirm_start_sync
         )
-        self.sync_button.pack(side="left", fill="x", expand=True, padx=(0, 5))
-
-        self.lang_button = tk.Button(
-            bottom_btn_frame, textvariable=self.language_button_text, font=("Microsoft YaHei", 9),
-            bg="#f3f3f3", fg="#333333", relief="flat", command=self.switch_language, padx=10
-        )
-        self.lang_button.pack(side="right")
+        self.sync_button.pack(fill="x")
 
         # =========================================================
 
@@ -140,11 +166,20 @@ class SmallCloudGUI:
         self.browse_btn = tk.Button(self.btn_action_frame, text=f" {self.tr('browse')}... ", font=("Microsoft YaHei", 8), command=self.browse_local_directory)
         self.browse_btn.pack(fill="x", pady=(0, 5))
         
-        self.lbl_workers = tk.Label(self.right_frame, text=self.tr("max_workers"), font=("Microsoft YaHei", 9, "bold"))
+    def create_options_widgets(self, parent):
+        self.language_frame = tk.LabelFrame(parent, text=self.tr("language_switch"), padx=15, pady=15)
+        self.language_frame.pack(fill="x", padx=15, pady=15)
+        for code, name in self.i18n.available_languages.items():
+            ttk.Radiobutton(self.language_frame, text=name, value=code, variable=self.language,
+                            command=self.switch_language).pack(side="left", padx=(0, 24))
+
+        self.download_frame = tk.LabelFrame(parent, text=self.tr("client_tab"), padx=15, pady=15)
+        self.download_frame.pack(fill="x", padx=15)
+        self.lbl_workers = tk.Label(self.download_frame, text=self.tr("max_workers"), font=("Microsoft YaHei", 9, "bold"))
         self.lbl_workers.pack(anchor="w", pady=(0, 2))
         
         self.workers_slider = tk.Scale(
-            self.right_frame, 
+            self.download_frame,
             from_=1, to=32, orient=tk.HORIZONTAL,
             variable=self.max_workers_var, resolution=1,
             tickinterval=0, showvalue=True,
@@ -153,14 +188,101 @@ class SmallCloudGUI:
         )
         self.workers_slider.pack(fill="x", pady=(0, 4))
         
-        self.lbl_note = tk.Label(self.right_frame, text=self.tr("concurrency_note"), font=("Microsoft YaHei", 8), fg="#666666")
+        self.lbl_note = tk.Label(self.download_frame, text=self.tr("concurrency_note"), font=("Microsoft YaHei", 8), fg="#666666")
         self.lbl_note.pack(anchor="w", pady=(0, 8))
 
+    def show_tab(self):
+        for key, page in self.pages.items():
+            line = self.tab_lines[key]
+            if key == self.active_tab.get():
+                line.configure(bg="#0078d4")
+                page.place(x=0, y=0, relwidth=1, relheight=1)
+            else:
+                line.configure(bg=page.cget("background"))
+                page.place_forget()
+
+    def toggle_tab(self, event, step=1):
+        keys = list(self.pages)
+        index = keys.index(self.active_tab.get())
+        self.active_tab.set(keys[(index + step) % len(keys)])
+        self.show_tab()
+        return "break"
+
+    def create_server_widgets(self, parent):
+        left = tk.Frame(parent, padx=15, pady=15)
+        left.pack(side="left", fill="both", expand=True)
+        self.server_status = tk.Label(left, font=("Microsoft YaHei", 14, "bold"),
+                                      anchor="w", justify="left", wraplength=450)
+        self.server_status.pack(fill="x", pady=(0, 5))
+        self.request_frame = tk.LabelFrame(left, padx=10, pady=5)
+        self.request_frame.pack(fill="both", expand=True)
+        self.request_log = tk.Text(self.request_frame, width=1, height=11, state="disabled",
+                                   font=("Consolas", 9))
+        self.request_log.pack(fill="both", expand=True)
+
+        self.server_info = tk.LabelFrame(parent, padx=15, pady=15)
+        self.server_info.pack(side="right", fill="y", padx=(5, 15), pady=15)
+        self.server_labels = {}
+        for key, value in (
+            ("listen_address", f"http://{self.server.host}:{self.server.port}"),
+            ("uploads_dir", self.server.uploads_dir),
+            ("whitelist_path", self.server.whitelist.whitelist_path),
+        ):
+            label = tk.Label(self.server_info, font=("Microsoft YaHei", 9, "bold"))
+            label.pack(anchor="w")
+            self.server_labels[key] = label
+            entry = ttk.Entry(self.server_info, width=26)
+            entry.insert(0, value)
+            entry.configure(state="readonly")
+            entry.pack(fill="x", pady=(2, 10))
+        self.whitelist_count = tk.Label(self.server_info)
+        self.whitelist_count.pack(anchor="w", pady=5)
+        self.reload_button = ttk.Button(self.server_info, command=self.reload_whitelist)
+        self.reload_button.pack(fill="x")
+        self.last_requests = []
+        self.update_server_labels()
+        self.refresh_server()
+
+    def update_server_labels(self):
+        self.request_frame.config(text=self.tr("recent_requests"))
+        self.server_info.config(text=self.tr("server_tab"))
+        for key, label in self.server_labels.items():
+            label.config(text=self.tr(key))
+        self.reload_button.config(text=self.tr("reload_whitelist"))
+        self.whitelist_count.config(text=self.tr("authorized_count", count=len(self.server.whitelist.allowed_hwids)))
+
+    def reload_whitelist(self):
+        try:
+            self.server.whitelist.load_whitelist()
+        except (OSError, UnicodeError) as exc:
+            messagebox.showerror(self.tr("reload_whitelist"), str(exc))
+            return
+        self.update_server_labels()
+        messagebox.showinfo(self.tr("reload_whitelist"), self.whitelist_count.cget("text"))
+
+    def refresh_server(self):
+        status = self.tr(self.server.status)
+        if self.server.error:
+            status += f": {self.server.error}"
+        self.server_status.config(text=status)
+        requests = list(self.server.requests.copy())
+        if requests != self.last_requests:
+            self.last_requests = requests
+            self.request_log.config(state="normal")
+            self.request_log.delete("1.0", "end")
+            self.request_log.insert("end", "\n".join(requests))
+            self.request_log.see("end")
+            self.request_log.config(state="disabled")
+        self.root.after(500, self.refresh_server)
+
     def switch_language(self):
-        next_lang = self.i18n.get_next_language()
-        self.i18n.set_language(next_lang)
+        self.i18n.set_language(self.language.get())
         
-        self.root.title(self.tr("app_title"))
+        for key, button in self.tab_buttons.items():
+            button.config(text=self.tr(key))
+        self.update_server_labels()
+        self.language_frame.config(text=self.tr("language_switch"))
+        self.download_frame.config(text=self.tr("client_tab"))
         self.title_label.config(text=self.tr("app_title_full"))
         self.status_frame.config(text=f" {self.tr('system_status')} ")
         self.right_frame.config(text=f" {self.tr('dashboard_settings')} ")
@@ -174,12 +296,13 @@ class SmallCloudGUI:
         self.speed_var.set(self.tr("speed_label_placeholder"))
         self.size_var.set(self.tr("size_label_placeholder"))
         
+        selected_preset = self.preset_combo.current()
         preset_display_values = [self.tr(k) for k in GAME_PRESETS.keys()]
         self.preset_combo.config(values=preset_display_values)
-        self.preset_combo.set('')
-        
-        self.language_button_text.set(self.i18n.get_language_name(self.i18n.get_next_language()))
-        self.log(self.tr('language_switched', language=self.i18n.get_language_name(next_lang)))
+        if selected_preset >= 0:
+            self.preset_combo.current(selected_preset)
+
+        self.log(self.tr('language_switched', language=self.i18n.get_language_name()))
 
     def log(self, message):
         self.status_text.config(state="normal")

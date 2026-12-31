@@ -52,16 +52,13 @@ def GUImain():
     if os.path.exists(icon_path):
         root.iconbitmap(icon_path)
         
-    app = SmallCloudGUI(root)
+    print("[Server] Please edit .env and whitelist.txt before allowing clients to connect.")
+    server = ServerApp()
+    app = SmallCloudGUI(root, server)
+    threading.Thread(target=server.start, daemon=True).start()
     root.mainloop()
 
-def SERVERmain():
-    print("[Server] Please edit .env and whitelist.txt before allowing clients to connect.")
-    ServerApp().start()
-
 if __name__ == "__main__":
-    server_thread = threading.Thread(target=SERVERmain, daemon=True)
-    server_thread.start()
     try:
         GUImain()
     except KeyboardInterrupt:

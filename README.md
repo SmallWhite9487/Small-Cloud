@@ -36,19 +36,13 @@ pip install -r requirements.txt
 
 ### Run from source
 
-Server:
+Run from the project root:
 
 ```bash
-cd Server
 python main.py
 ```
 
-Client:
-
-```bash
-cd Client
-python main.py
-```
+Use the **Client** and **Server** tabs at the top of the window. The server starts automatically and stays active across tabs. The Server tab shows its status, address, file paths and the last 100 requests. After editing the whitelist, click **Reload whitelist**.
 
 ### Run packaged executables
 
@@ -78,7 +72,7 @@ Client: run `SmallCloud Client.exe`
 - `server_url`: the server address, for example `http://127.0.0.1:5000`
 - `mod_dir`: local sync directory where files from the server will be downloaded
 - `Game Preset`: presets for common game paths
-- `Switch Language`: switch between Simplified Chinese, Traditional Chinese, and English UI
+- **Options**: select the interface language and set the client's concurrent download limit (1–32 threads).
 
 ## Language Support
 

@@ -1,5 +1,7 @@
 from flask import Flask, send_file, request, jsonify
-from waitress import serve
+from waitress import create_server
+from collections import deque
+from datetime import datetime
 import os
 import secrets
 from dotenv import load_dotenv
@@ -30,6 +32,15 @@ app = Flask(__name__)
 
 whitelist_manager = WhitelistManager()
 file_manager = ServerFileManager()
+recent_requests = deque(maxlen=100)
+
+@app.after_request
+def record_request(response):
+    route = request.url_rule.rule if request.url_rule else "-"
+    recent_requests.append(
+        f"{datetime.now():%H:%M:%S}  {response.status_code}  {request.remote_addr}  {request.method} {route}"
+    )
+    return response
 
 def is_request_authorized(req):
     ua = req.headers.get("User-Agent", "").lower()
@@ -107,6 +118,11 @@ class ServerApp:
     def __init__(self):
         self.host = "127.0.0.1"
         self.port = 5000
+        self.status = "server_starting"
+        self.error = ""
+        self.whitelist = whitelist_manager
+        self.uploads_dir = file_manager.mods_dir
+        self.requests = recent_requests
         
         raw_threads = os.getenv("SERVER_THREADS", "32")
         if raw_threads.isdigit():
@@ -116,8 +132,13 @@ class ServerApp:
             self.SERVER_THREADS = 32
 
     def start(self):
-        print("===============================================")
-        print(f"| SmallCloud Secured Server is running        |")
-        print(f"| Listening locally on: http://{self.host}:{self.port} |")
-        print("===============================================")
-        serve(app, host=self.host, port=self.port, threads=self.SERVER_THREADS)
+        try:
+            server = create_server(app, host=self.host, port=self.port, threads=self.SERVER_THREADS)
+            self.status = "server_running"
+            print(f"[Server] Listening locally on: http://{self.host}:{self.port}")
+            server.run()
+        except (OSError, ValueError) as exc:
+            self.error = str(exc)
+            print(f"[Server] {exc}")
+        finally:
+            self.status = "server_stopped"
